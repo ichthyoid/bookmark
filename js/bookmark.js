@@ -1,0 +1,566 @@
+// #DATA FUNCTIONS
+function filterCol(data, colNames, colName, filter){
+    let colNum = colNames.indexOf(colName);
+    let filteredData = [];
+    data.forEach(function(column){
+        if (column[colNum] == filter){
+            filteredData.push(column);
+        };
+    });
+    return filteredData;
+};
+
+function sumCol(data, colNames, colName){
+    let colNum = colNames.indexOf(colName);
+    let total = 0;
+    data.forEach(function(column){
+        total += Number(column[colNum]);
+    });
+    return total;
+};
+
+function rankCol(data, colNames, colName){
+    let colNum = colNames.indexOf(colName);
+    let dataMap = new Map();
+    data.forEach(function(work){
+        let workData = work[colNum].split(",");
+        for (const e of workData){
+            if (e != "" && dataMap.has(e)){
+                dataMap.set(e, dataMap.get(e) + 1);
+            } else {
+                dataMap.set(e, 1);
+            };
+        };
+    });
+    let dataSorted = [...dataMap.entries()].sort((a,b) => b[1] - a[1]);
+    return dataSorted;
+};
+
+function rankWorks(data, colNames, rankCol, labelCol){
+    const rankColNum = colNames.indexOf(rankCol);
+    const labelColNum = colNames.indexOf(labelCol);
+    const dataList = [];
+    data.forEach(function(work){
+        let workData = Number(work[rankColNum]);
+        let workLabel = work[labelColNum];
+        dataList.push([workLabel, workData]);
+    });
+    const dataSorted = dataList.sort((a,b) => b[1] - a[1]);
+    return dataSorted;
+};
+
+// #TEXT FUNCTIONS
+function formatList(list){
+    let out = [];
+    for (const item of list){
+        out.push(item[0] + " (" + item[1] + ")");
+    };
+    return out.join(", ");
+};
+
+//format number
+function formatNumber(num){
+    return new Intl.NumberFormat("en-US").format(Number(num));
+};
+
+// set font size
+function fontSize(ctx, size){
+    let fontData = ctx.font.split(" ");
+    ctx.font = String(size) + "px " + fontData[1];
+};
+
+// ##LINE BREAKING
+const splitCharsRegex = / |\/|-|:|[^ ]\([^)]|\)/;
+
+// find best line breaks for a given line width
+function breakLines(words, wordWidths, spacers, spacerWidths, size, lineWidth){
+    let count = wordWidths.length;
+    let offsets = [0];
+    spacerWidths.push(0);
+    spacers.push("");
+    for (let k=0; k<count;k++){
+        offsets.push(offsets.at(-1) + ((wordWidths[k] + spacerWidths[k])*size));
+    };
+    let minima = [0].concat(Array(count).fill(Infinity));
+    let breaks = Array(count + 1).fill(0);
+    for (let lineStart=0; lineStart<count; lineStart++){
+        let lineEnd = lineStart+1;
+        while (lineEnd <= count){
+            let currentLine = offsets[lineEnd] - offsets[lineStart] - spacerWidths[lineStart+1];
+            if (currentLine > lineWidth){
+                break;
+            };
+            let cost = minima[lineStart] + Math.pow(lineWidth-currentLine,2);
+            if (cost < minima[lineEnd]){
+                minima[lineEnd] = cost;
+                breaks[lineEnd] = lineStart;
+            }
+            lineEnd += 1;
+        };
+    };
+    let lines = [];
+    let lineEnd = count;
+    while (lineEnd>0){
+        let lineStart = breaks[lineEnd];
+        let line = "";
+        for (let wordIdx = lineStart; wordIdx < lineEnd; wordIdx++){
+            line += words[wordIdx] + spacers[wordIdx];
+        };
+        line = line.trim();
+        lines.push(line);
+        lineEnd = lineStart;
+    };
+    return lines.reverse();
+};
+
+// find best font size and line breaks to fit text into a box
+function fitLines(words, wordWidths, spacers, spacerWidths, width, height){
+    let lines = [];
+    let size;
+    for (size=1;size<height;size+=1){
+        let newLines = breakLines(words, wordWidths, spacers, spacerWidths, size, width);
+        if (newLines.length * size>height || newLines.length < lines.length){
+            break;
+        }
+        lines = newLines;
+    };
+    return lines;
+};
+
+// split text into words by potential line breaking characters
+function splitIntoWords(ctx, text, splitCharsRegex){
+    fontSize(ctx, 1);
+    let words = [];
+    let spacers = [];
+    let nextSplit = text.search(splitCharsRegex);
+    while (nextSplit != -1) {
+        if (text.charAt(nextSplit) == " "){
+            words.push(text.slice(0, nextSplit));
+            spacers.push(text.slice(nextSplit,nextSplit+1));
+        } else {
+            words.push(text.slice(0, nextSplit+1));
+            spacers.push("");
+        };
+        text = text.slice(nextSplit+1);
+        nextSplit = text.search(splitCharsRegex);
+    };
+    if (text != ""){
+        words.push(text);
+    };
+    // get length of each word and spacer
+    let wordWidths = [];
+    let spacerWidths = [];
+    for (const word of words){
+        wordWidths.push(ctx.measureText(word).width);
+    };
+    const spacerMap = new Map();
+    spacerMap.set(" ", ctx.measureText(" ").width);
+    for (const spacer of spacers){
+        if (spacerMap.has(spacer)){
+            spacerWidths.push(spacerMap.get(spacer));
+        } else {
+            let spacerWidth = ctx.measureText(spacer).width;
+            spacerMap.set(spacer, spacerWidth);
+            spacerWidths.push(spacerWidth);
+        };
+    };
+    return [words, wordWidths, spacers, spacerWidths];
+};
+
+// draw text in a box
+function textBox(ctx, x, y, width, height, text, showBounds=false, breakLines=true, fillStyle=ctx.fillStyle, align='center'){
+    // store current canvas context
+    ctx.save();
+    // box to preview area text may take up
+    if (showBounds) {
+        ctx.strokeStyle = "gray";
+        ctx.strokeRect(x - width/2, y - height/2, width, height);
+    }
+    let textLines;
+    if (breakLines){
+        let [words, wordWidths, spacers, spacerWidths] = splitIntoWords(ctx, text, splitCharsRegex);
+        textLines = fitLines(words, wordWidths, spacers, spacerWidths, width, height);
+    } else {
+        textLines = String(text).split("\n");
+    };
+    // draw text
+    ctx.fillStyle = fillStyle;
+    fontSize(ctx, height);
+    let maxWidth = 0;
+    for (const line of textLines){
+        const lineSize = ctx.measureText(line);
+        maxWidth = Math.max(maxWidth, lineSize.width);
+    };
+    let size = Math.min(height / textLines.length, height * (width / maxWidth));
+    fontSize(ctx, size);
+    ctx.textBaseline = 'middle';
+    for (const [index, line] of textLines.entries()){
+        const lineSize = ctx.measureText(line);
+        switch (align){
+            case 'center':
+                ctx.fillText(line, x - lineSize.width/2, y - size * (textLines.length/2 - index - 1/2));
+                break;
+            case 'left':
+                ctx.fillText(line, x - width/2, y - size * (textLines.length/2 - index - 1/2));
+                break;
+            case 'right':
+                ctx.fillText(line, x + width/2 - lineSize.width, y - size * (textLines.length/2 - index - 1/2));
+        };
+        
+    };
+    ctx.restore();
+};
+
+// #LAYOUTS
+// define a series of boxes and their relationships and find how best to display them
+class Layout {
+    fontSize;
+    layoutHeight;
+    boxes = [];
+    constructor(ctx, x, y, width, height, splitCharsRegex, showBounds = false) {
+        this.ctx = ctx;
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.splitCharsRegex = splitCharsRegex;
+        this.showBounds = showBounds;
+    };
+    getBoxes(){
+        return this.boxes;
+    };
+    // add a spacing box
+    addBox(height, stretch=0, xOffset=0){
+        const box = new layoutBox(this.ctx, xOffset, this.width, height, this.showBounds, stretch);
+        this.boxes.push(box);
+    };
+    // add a text box
+    addText(text, width = this.width, xOffset=0, relativeSize = 1, fillStyle='black', align='center', stretch=0, splitCharsRegex = this.splitCharsRegex){
+        const textBox = new layoutText(this.ctx, width, String(text), xOffset, splitCharsRegex, relativeSize, this.showBounds, fillStyle, align, stretch);
+        this.boxes.push(textBox);
+    };
+    // get best layout
+    calculateLayout(){
+        // get best font size for each textbox
+        for (let size=1;size<this.height;size++){
+            let totalHeight = 0;
+            let totalStretch = 0;
+            for (const box of this.boxes){
+                totalHeight += box.getHeight(size);
+                totalStretch += box.stretch;
+            };
+            if (totalHeight>this.height){
+                break;
+            };
+            this.layoutHeight = totalHeight;
+            this.fontSize = size;
+            this.totalStretch = totalStretch;
+        };
+        // translate heights into actual coordinates
+        let slack = this.height - this.layoutHeight;
+        let currentY = this.y - (this.height/2);
+        let spacing;
+        if (this.totalStretch > 0){
+            spacing = slack/this.totalStretch;
+        } else {
+            spacing = slack;
+            currentY += spacing/2;
+        };
+        for (const box of this.boxes){
+            box.setCoords(this.x, currentY + box.height/2 + spacing * box.stretch/2);
+            currentY += box.height + spacing * box.stretch;
+        };
+    };
+    // draw all boxes
+    draw(){
+        if (this.showBounds){
+            this.ctx.strokeRect(this.x - this.width/2, this.y - this.height/2, this.width, this.height);
+        };
+        for (const box of this.boxes){
+            box.draw();
+        };
+    };
+};
+
+// blank box in layout for spacing
+class layoutBox {
+    x;
+    y;
+    testSize;
+    size;
+    constructor(ctx, xOffset, width, height, showBounds, stretch){
+        this.ctx = ctx;
+        this.xOffset = xOffset;
+        this.width = width;
+        this.height = height;
+        this.showBounds = showBounds;
+        this.stretch = stretch;
+    };
+    getHeight(size){
+        this.size = this.testSize;
+        this.testSize = size;
+        return this.height;
+    };
+    setCoords(x, y){
+        this.x = x + this.xOffset;
+        this.y = y;
+    };
+    getCoords(){
+        return [this.x, this.y];
+    };
+    draw(){
+        if (this.showBounds){
+            let oldFill = this.ctx.fillStyle;
+            this.ctx.fillStyle = "gray";
+            this.ctx.fillRect(this.x - this.width/2, this.y - this.height/2, this.width, this.height);
+            this.ctx.fillStyle = oldFill;
+        };
+    };
+};
+
+// text box in layout
+class layoutText {
+    x;
+    y;
+    height;
+    testHeight;
+    lines;
+    testLines;
+    constructor(ctx, width, text, xOffset, splitCharsRegex, relativeSize, showBounds, fillStyle, align, stretch){
+        this.ctx = ctx;
+        this.width = width;
+        [this.words, this.wordWidths, this.spacers, this.spacerWidths] = splitIntoWords(ctx, text, splitCharsRegex);
+        this.xOffset = xOffset;
+        this.relativeSize = relativeSize;
+        this.showBounds = showBounds;
+        this.fillStyle = fillStyle;
+        this.align = align;
+        this.stretch = stretch;
+    };
+    getHeight(baseFontSize){
+        this.lines = this.testLines;
+        this.testLines = breakLines(this.words, this.wordWidths, this.spacers, this.spacerWidths, baseFontSize * this.relativeSize, this.width);
+        this.height = this.testHeight;
+        this.testHeight = this.testLines.length * baseFontSize * this.relativeSize;
+        return this.testHeight;
+    };
+    setCoords(x, y){
+        this.x = x + this.xOffset;
+        this.y = y;
+    };
+    getCoords(){
+        return [this.x, this.y];
+    };
+    draw(){
+        textBox(this.ctx, this.x, this.y, this.width, this.height, this.lines.join("\n"), this.showBounds, false, this.fillStyle, this.align);
+    };
+};
+
+// #COMMENTS
+function catComment(map, value, defaultComment){
+    if (map.has(value)){
+        return map.get(value);
+    } else {
+        return defaultComment;
+    };
+};
+
+const tagComments = new Map([
+    ["Alternate Universe", "Let's escape canon for a second"],
+    ["Fluff", "We all need our daily dose of sugar"],
+    ["Angst", "...Are you okay friend?"],
+    ["Sexual Content", "Bonk??"],
+    ["Sex", "Bonk??"],
+    ["Smut", "Bonk??"],
+    ["Anal Sex", "Bonk??"],
+    ["Hurt/Comfort", "...emphasis on /Comfort/"],
+    ["Humor", "Better laugh than cry, right?"],
+    ["Crack", "Better laugh than cry, right?"],
+    ["Established Relationship", "Ah yes, we love the domesticity"],
+    ["One Shot", "Make it short!"],
+    ["Slow burn", "Nothing like this delicious torture"],
+    ["Pining", "Nothing like this delicious torture"],
+    ["Happy Ending", "We all need the happy ending"],
+    ["Angst with a Happy Ending", "We all need the happy ending"],
+    ["Plot What Plot/Porn Without Plot", "Who needs plot?"],
+    ["Fluff and Angst", "Because why not both?"],
+    ["Fluff and Smut", "Because why not both?"],
+    ["Enemies to Lovers", "Ohhh you wanna kiss me so bad"],
+    ["Alternate Universe - College/University", "An entire world of fiction, and this is where you go"],
+    ["University", "An entire world of fiction, and this is where you go"],
+    ["Canon Compliant", "An entire world of fiction, and this is where you go"],
+    ["Alpha/Beta/Omega Dynamics", "There are two wolves inside you, and they like it there"]
+]);
+
+const ratingComments = new Map([
+   ["Explicit", "no judging"],
+   ["Mature", "good for you!"],
+   ["Teen And Up Audiences", "Jesus is proud"],
+   ["General Audiences", "very vanilla of you"],
+   ["Not Rated", "how???"]
+]);
+
+function numComment(list, num){
+    for (const comment of list){
+        if (num < comment[0]){
+            return comment[1];
+        };
+    };
+};
+
+const workComments = [
+    [5000, "You're more of a short story kind of person"],
+    [50000, "Not bad, that's the average length of a novella!"],
+    [100000, "That's basically the length of one of the Golden Compass books!"],
+    [200000, "Good job, you've basically read the Iliad!"],
+    [Infinity, "Wow... this one is longer than your average novel!"]
+];
+
+const wordsComments = [
+    [50000, "Not much of a reader, are you?"],
+    [120000, "That's equivalent to a whole novel!"],
+    [250000, "That's almost Crime and Punishment!"],
+    [320000, "Look at that, that could be an A Song of Ice and Fire book!"],
+    [450000, "You've almost finished the Earthsea series!"],
+    [600000, "That's almost the equivalent of the Lord of the Ring series!"],
+    [1000000, "That's almost the equivalent of the first three Stormlight Archive books!"],
+    [1800000, "That's almost the equivalent of the Song of Ice and Fire series!"],
+    [4400000, "That's almost the equivalent of the Wheel of Time!"],
+    [17000000, "That's more than the Wheel of Time!"],
+    [Infinity, "Wow, that's more than the Wandering Inn!"]
+];
+
+// #IMAGE FUNCTIONS
+function centeredImage(ctx, img, x, y, width, height){
+    ctx.drawImage(img, x-width/2, y-height/2, width, height);
+};
+
+// create empty page
+function createPage(pageId, width=1080, height=1920, backgroundFill="white"){
+    const p = document.getElementById(pageId);
+    p.style.display = "inline";
+    p.width = width;
+    p.height = height;
+    const page = p.getContext("2d");
+    
+    //background
+    page.fillStyle = backgroundFill;
+    page.fillRect(0, 0, width, height);
+
+    //font
+    page.fillStyle = "black";
+    page.font = "10px league_spartan_bold";
+    return page;
+};
+
+// get image
+const loadImage = async src => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img;
+};
+
+// images to load
+const imagePreloads = new Map([
+    ["logo", "https://raw.githubusercontent.com/otwcode/otwarchive/refs/heads/master/public/images/ao3_logos/logo.png"],
+]);
+
+const button = document.getElementById("confirm");
+button.addEventListener("click", function(){
+    const year = document.getElementById("target-year").value;
+    const data_text = document.getElementById("work-data").value.split("\n");
+    let data = [];
+    const colNames = data_text.shift().split("\t");
+    data_text.forEach(work_data => {
+        if (work_data != ""){
+            data.push(work_data.split("\t"));
+        };
+    });
+
+    // read aliases
+    const aliases_text = document.getElementById("aliases").value.split("\n");
+    const aliases = new Map();
+    aliases_text.forEach(alias_line => {
+        const alias_data = alias_line.split("\t");
+        // what column should the alias apply to
+        const alias_col = alias_data.shift();
+        // what should we replace aliases with
+        const alias_replacement = alias_data.shift();
+        for (const alias of alias_data){
+            if (!aliases.has(alias_col)){
+                let map = new Map();
+                aliases.set(alias_col, map);
+            };
+            aliases.get(alias_col).set(alias, alias_replacement);
+        };
+    });
+    
+    // replace alias names in data
+    for (const colName of aliases.keys()){
+        const colNum = colNames.indexOf(colName);
+        const aliasesForCol = aliases.get(colName);
+        data = data.map(work => {
+            let workData = work[colNum].split(",");
+            let workDataAliased = new Set();
+            for (let entry of workData) {
+                if (aliasesForCol.has(entry)){
+                    workDataAliased.add(aliasesForCol.get(entry));
+                } else {
+                    workDataAliased.add(entry);
+                };
+            };
+            work[colNum] = Array.from(workDataAliased.keys()).join(",");
+            return work;
+        });
+    };
+
+    // filter data
+    if (year != ""){
+        data = filterCol(data, colNames, "visit_year", year);
+    };
+    data = filterCol(data, colNames, "marked_for_later", "");
+
+    // generate summary stats
+    const summary = new Map();
+    summary.set("words", sumCol(data, colNames, "words"));
+    summary.set("works", data.length);
+    summary.set("relationships", rankCol(data, colNames, "relationships"));
+    summary.set("characters", rankCol(data, colNames, "characters"));
+    summary.set("tags", rankCol(data, colNames, "freeform"));
+    summary.set("fandoms", rankCol(data, colNames, "fandom"));
+    summary.set("authors", rankCol(data, colNames, "author"));
+    summary.set("ratings", rankCol(data, colNames, "rating"));
+    summary.set("words_title", rankWorks(data, colNames, "words", "title"));
+    summary.set("words_author", rankWorks(data, colNames, "words", "author"));
+
+    // ensure font and images are loaded
+    document.fonts.load("12px league_spartan_bold").then(font => {
+        Promise.all(Array.from(imagePreloads.values()).map(loadImage)).then(images => {
+            // get image data as map
+            const imageData = new Map();
+            for (let imageIdx=0; imageIdx<images.length; imageIdx++){
+                imageData.set(Array.from(imagePreloads.keys())[imageIdx], images[imageIdx]);
+            };
+
+            // create images
+            const showBounds = true;
+
+            //page 1
+            const page1 = createPage("page-1", 720, 1920);
+            page1.translate(0, 1920)
+            page1.rotate(-Math.PI/2);
+            page1.fillStyle = "black";
+
+            let testLayout = new Layout(page1, 960, 360, 1800, 500, splitCharsRegex, showBounds);
+            testLayout.addText(summary.get("words"));
+            testLayout.addBox(100);
+            testLayout.addText("cats", 600, 100, .5);
+            testLayout.addBox(100);
+            testLayout.addText("rule", 400, -100, 2);
+            testLayout.calculateLayout();
+            testLayout.draw();
+            centeredImage(page1, imageData.get("logo"), 300, 300, imageData.get("logo").width, imageData.get("logo").height);
+        });
+    });
+});
