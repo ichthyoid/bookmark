@@ -543,24 +543,72 @@ button.addEventListener("click", function(){
                 imageData.set(Array.from(imagePreloads.keys())[imageIdx], images[imageIdx]);
             };
 
+            //bookmark settings
+            const pageWidth = 720;
+            const pageHeight = 1920;
+            const bookmarkWidth = 620;
+            const bookmarkHeight = 1820;
+            const fillet = 50;
+            const midY = pageHeight/2;
+            const midX = pageWidth/2;
+            const cornerY = (pageHeight-bookmarkHeight)/2;
+            const cornerX = (pageWidth-bookmarkWidth)/2;
+
             // create images
             const showBounds = true;
 
             //page 1
-            const page1 = createPage("page-1", 720, 1920);
-            page1.translate(0, 1920)
-            page1.rotate(-Math.PI/2);
+            const page1 = createPage("page-1", pageWidth, pageHeight);
+            page1.translate(pageWidth, 0);
+            page1.rotate(Math.PI/2);
             page1.fillStyle = "black";
 
-            let testLayout = new Layout(page1, 960, 360, 1800, 500, splitCharsRegex, showBounds);
-            testLayout.addText(summary.get("words"));
-            testLayout.addBox(100);
-            testLayout.addText("cats", 600, 100, .5);
-            testLayout.addBox(100);
-            testLayout.addText("rule", 400, -100, 2);
+            let testLayout = new Layout(page1, cornerY + 950, cornerX + 200, 900, 250, splitCharsRegex, showBounds);
+            testLayout.addText(summary.get("words"), 900, 0, 4, "black", "left");
+            testLayout.addText("words", 900, 0, 1, "black", "left");
             testLayout.calculateLayout();
             testLayout.draw();
-            centeredImage(page1, imageData.get("logo"), 300, 300, imageData.get("logo").width, imageData.get("logo").height);
+            centeredImage(page1, imageData.get("logo"), cornerY + 300, cornerX + 200, imageData.get("logo").width, imageData.get("logo").height);
+
+            //outline
+            page1.beginPath();
+            page1.roundRect(cornerY, cornerX, bookmarkHeight, bookmarkWidth, fillet);
+            page1.stroke();
+
+            page1.beginPath();
+            page1.ellipse(cornerY + fillet, midX, 20, 20, 0, 0, Math.PI*2);
+            page1.fill();
+
+            //page 2
+            const page2 = createPage("page-2", 720, 1920);  
+
+            let p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds);
+            p2Layout.addBox(200);
+            p2Layout.addText("ships", 500, 0, 2);
+            p2Layout.addText(summary.get("relationships")[0][0]);
+            p2Layout.addText(summary.get("relationships")[1][0]);
+            p2Layout.addText(summary.get("relationships")[2][0]);
+            p2Layout.addBox(50);
+            p2Layout.addText("fandoms", 500, 0, 2);
+            p2Layout.addText(summary.get("fandoms")[0][0]);
+            p2Layout.addText(summary.get("fandoms")[1][0]);
+            p2Layout.addText(summary.get("fandoms")[2][0]);
+            p2Layout.addBox(50);
+            p2Layout.addText("tags", 500, 0, 2);
+            p2Layout.addText(summary.get("tags")[0][0]);
+            p2Layout.addText(summary.get("tags")[1][0]);
+            p2Layout.addText(summary.get("tags")[2][0]);
+            p2Layout.calculateLayout();
+            p2Layout.draw();
+
+            //outline
+            page2.beginPath();
+            page2.roundRect(cornerX, cornerY, bookmarkWidth, bookmarkHeight, fillet);
+            page2.stroke();
+
+            page2.beginPath();
+            page2.ellipse(midX, cornerY + fillet, 20, 20, 0, 0, Math.PI*2);
+            page2.fill();
         });
     });
 });
