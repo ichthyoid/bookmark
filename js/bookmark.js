@@ -100,17 +100,21 @@ function breakLines(words, wordWidths, spacers, spacerWidths, size, lineWidth){
     };
     let lines = [];
     let lineEnd = count;
+    let maxWidth = 0;
     while (lineEnd>0){
         let lineStart = breaks[lineEnd];
         let line = "";
+        let lineWidth = 0;
         for (let wordIdx = lineStart; wordIdx < lineEnd; wordIdx++){
             line += words[wordIdx] + spacers[wordIdx];
+            lineWidth += wordWidths[wordIdx] + spacerWidths[wordIdx];
         };
+        maxWidth = Math.max(maxWidth, lineWidth);
         line = line.trim();
         lines.push(line);
         lineEnd = lineStart;
     };
-    return lines.reverse();
+    return [lines.reverse(), maxWidth];
 };
 
 // find best font size and line breaks to fit text into a box
@@ -118,8 +122,8 @@ function fitLines(words, wordWidths, spacers, spacerWidths, width, height){
     let lines = [];
     let size;
     for (size=1;size<height;size+=1){
-        let newLines = breakLines(words, wordWidths, spacers, spacerWidths, size, width);
-        if (newLines.length * size>height || newLines.length < lines.length){
+        let [newLines, maxWidth] = breakLines(words, wordWidths, spacers, spacerWidths, size, width);
+        if (newLines.length * size>height || newLines.length < lines.length || maxWidth > width){
             break;
         }
         lines = newLines;
@@ -217,7 +221,7 @@ class Layout {
     fontSize;
     layoutHeight;
     boxes = [];
-    constructor(ctx, x, y, width, height, splitCharsRegex, showBounds = false) {
+    constructor(ctx, x, y, width, height, splitCharsRegex, showBounds = false, defaultFillstyle = "black") {
         this.ctx = ctx;
         this.x = x;
         this.y = y;
@@ -225,6 +229,7 @@ class Layout {
         this.height = height;
         this.splitCharsRegex = splitCharsRegex;
         this.showBounds = showBounds;
+        this.defaultFillstyle = defaultFillstyle;
     };
     getBoxes(){
         return this.boxes;
@@ -235,7 +240,10 @@ class Layout {
         this.boxes.push(box);
     };
     // add a text box
-    addText(text, width = this.width, xOffset=0, relativeSize = 1, fillStyle='black', align='center', stretch=0, splitCharsRegex = this.splitCharsRegex){
+    addText(text, width = this.width, xOffset=0, relativeSize = 1, fillStyle="", align='center', stretch=0, splitCharsRegex = this.splitCharsRegex){
+        if (fillStyle == ""){
+            fillStyle = this.defaultFillstyle;
+        };
         const textBox = new layoutText(this.ctx, width, String(text), xOffset, splitCharsRegex, relativeSize, this.showBounds, fillStyle, align, stretch);
         this.boxes.push(textBox);
     };
@@ -339,9 +347,15 @@ class layoutText {
     };
     getHeight(baseFontSize){
         this.lines = this.testLines;
-        this.testLines = breakLines(this.words, this.wordWidths, this.spacers, this.spacerWidths, baseFontSize * this.relativeSize, this.width);
         this.height = this.testHeight;
+        let maxWidth;
+        [this.testLines, maxWidth] = breakLines(this.words, this.wordWidths, this.spacers, this.spacerWidths, baseFontSize * this.relativeSize, this.width);
+        console.log(breakLines(this.words, this.wordWidths, this.spacers, this.spacerWidths, baseFontSize * this.relativeSize, this.width));
         this.testHeight = this.testLines.length * baseFontSize * this.relativeSize;
+        if (maxWidth * baseFontSize * this.relativeSize > this.width){
+            return Infinity;
+        };
+        
         return this.testHeight;
     };
     setCoords(x, y){
@@ -449,7 +463,7 @@ function createPage(pageId, width=1080, height=1920, backgroundFill="white"){
 
     //font
     page.fillStyle = "black";
-    page.font = "10px league_spartan_bold";
+    page.font = "10px edwin";
     return page;
 };
 
@@ -463,7 +477,8 @@ const loadImage = async src => {
 
 // images to load
 const imagePreloads = new Map([
-    ["logo", "https://raw.githubusercontent.com/otwcode/otwarchive/refs/heads/master/public/images/ao3_logos/logo.png"],
+    ["logo", "/images/logo.png"],
+    ["bookmark", "/images/stars_bookmark.png"],
 ]);
 
 const button = document.getElementById("confirm");
@@ -535,7 +550,7 @@ button.addEventListener("click", function(){
     summary.set("words_author", rankWorks(data, colNames, "words", "author"));
 
     // ensure font and images are loaded
-    document.fonts.load("12px league_spartan_bold").then(font => {
+    document.fonts.load("12px junicode").then(font => {
         Promise.all(Array.from(imagePreloads.values()).map(loadImage)).then(images => {
             // get image data as map
             const imageData = new Map();
@@ -548,7 +563,7 @@ button.addEventListener("click", function(){
             const pageHeight = 1920;
             const bookmarkWidth = 620;
             const bookmarkHeight = 1820;
-            const fillet = 50;
+            const fillet = 70;
             const midY = pageHeight/2;
             const midX = pageWidth/2;
             const cornerY = (pageHeight-bookmarkHeight)/2;
@@ -559,18 +574,31 @@ button.addEventListener("click", function(){
 
             //page 1
             const page1 = createPage("page-1", pageWidth, pageHeight);
+            page1.drawImage(imageData.get("bookmark"), 0, 0);
             page1.translate(pageWidth, 0);
             page1.rotate(Math.PI/2);
-            page1.fillStyle = "black";
+            page1.fillStyle = "white";
+            
 
-            let testLayout = new Layout(page1, cornerY + 950, cornerX + 200, 900, 250, splitCharsRegex, showBounds);
-            testLayout.addText(summary.get("words"), 900, 0, 4, "black", "left");
-            testLayout.addText("words", 900, 0, 1, "black", "left");
-            testLayout.calculateLayout();
-            testLayout.draw();
+            let wordsLayout = new Layout(page1, cornerY + 950, cornerX + 200, 900, 250, splitCharsRegex, showBounds);
+            wordsLayout.addText(formatNumber(summary.get("words")), 900, 0, 4, "white", "left");
+            wordsLayout.addText("words", 900, 0, 1, "white", "left");
+            wordsLayout.calculateLayout();
+            wordsLayout.draw();
+
             centeredImage(page1, imageData.get("logo"), cornerY + 300, cornerX + 200, imageData.get("logo").width, imageData.get("logo").height);
 
+            let worksLayout = new Layout(page1, cornerY + bookmarkHeight - 230, cornerX + bookmarkWidth - 200, 300, 250, splitCharsRegex, showBounds, "white");
+            worksLayout.addBox(1, 1);
+            worksLayout.addText(formatNumber(summary.get("works")), worksLayout.width, 0, 4);
+            worksLayout.addText("works");
+            worksLayout.calculateLayout();
+            worksLayout.draw();
+
             //outline
+            page1.fillStyle = "white";
+            page1.strokeStyle = "white";
+            page1.lineWidth = 10;
             page1.beginPath();
             page1.roundRect(cornerY, cornerX, bookmarkHeight, bookmarkWidth, fillet);
             page1.stroke();
@@ -580,21 +608,22 @@ button.addEventListener("click", function(){
             page1.fill();
 
             //page 2
-            const page2 = createPage("page-2", 720, 1920);  
+            const page2 = createPage("page-2", 720, 1920);
+            page2.drawImage(imageData.get("bookmark"), 0, 0);
 
-            let p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds);
+            let p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
             p2Layout.addBox(200);
-            p2Layout.addText("ships", 500, 0, 2);
+            p2Layout.addText("ships", p2Layout.width, 0, 2);
             p2Layout.addText(summary.get("relationships")[0][0]);
             p2Layout.addText(summary.get("relationships")[1][0]);
             p2Layout.addText(summary.get("relationships")[2][0]);
             p2Layout.addBox(50);
-            p2Layout.addText("fandoms", 500, 0, 2);
+            p2Layout.addText("fandoms", p2Layout.width, 0, 2);
             p2Layout.addText(summary.get("fandoms")[0][0]);
             p2Layout.addText(summary.get("fandoms")[1][0]);
             p2Layout.addText(summary.get("fandoms")[2][0]);
             p2Layout.addBox(50);
-            p2Layout.addText("tags", 500, 0, 2);
+            p2Layout.addText("tags", p2Layout.width, 0, 2);
             p2Layout.addText(summary.get("tags")[0][0]);
             p2Layout.addText(summary.get("tags")[1][0]);
             p2Layout.addText(summary.get("tags")[2][0]);
@@ -602,6 +631,9 @@ button.addEventListener("click", function(){
             p2Layout.draw();
 
             //outline
+            page2.fillStyle = "white";
+            page2.strokeStyle = "white";
+            page2.lineWidth = 10;
             page2.beginPath();
             page2.roundRect(cornerX, cornerY, bookmarkWidth, bookmarkHeight, fillet);
             page2.stroke();
