@@ -465,8 +465,40 @@ const imagePreloads = new Map([
     ["jupiter", "/images/jupiter.png"],
     ["saturn", "/images/saturn.png"],
     ["uranus", "/images/uranus.png"],
-    ["neptune", "/images/neptune.png"]
+    ["neptune", "/images/neptune.png"],
+    ["star", "/images/star.png"]
 ]);
+
+// #PLOTTING
+function linePlot(ctx, x, y, width, height, xVals, yVals, xLabels, imageData, showBounds=false, padding=30){
+    const xStart = x-(width/2);
+    const yStart = y+(height/2);
+
+    ctx.save();
+    if (showBounds) {
+        ctx.fillStyle = "gray";
+        ctx.fillRect(xStart, yStart - height, width, height);
+    };
+
+    ctx.fillStyle = "white";
+    ctx.strokeStyle = "white";
+    const xMin = Math.min(...xVals);
+    const yMin = Math.min(...yVals);
+    const xScale = (width - (2 * padding))/(Math.max(...xVals) - xMin);
+    const yScale = (height - (3 * padding))/(Math.max(...yVals) - yMin);
+    ctx.beginPath();
+    ctx.moveTo(xStart + ((xVals[0] - xMin) * xScale) + padding, yStart - ((yVals[0] - yMin) * yScale) - (padding*2))
+    centeredImage(ctx, imageData, xStart + ((xVals[0] - xMin) * xScale) + padding, yStart - ((yVals[0] - yMin) * yScale) - (padding*2), imageData.width, imageData.height);
+    fontSize(ctx, 30);
+    textBox(ctx, xStart + ((xVals[0] - xMin) * xScale) + padding, yStart - padding + 10, 80, 30, xLabels[0], false, false);
+    for (let i=1; i<xVals.length; i++){
+        ctx.lineTo(xStart + ((xVals[i] - xMin) * xScale) + padding, yStart - ((yVals[i] - yMin) * yScale) - (padding*2));
+        centeredImage(ctx, imageData, xStart + ((xVals[i] - xMin) * xScale) + padding, yStart - ((yVals[i] - yMin) * yScale) - (padding*2), imageData.width, imageData.height);
+        textBox(ctx, xStart + ((xVals[i] - xMin) * xScale) + padding, yStart - padding + 10, 80, 30, xLabels[i], false, false);
+    };
+    ctx.stroke();
+    ctx.restore();
+};
 
 const button = document.getElementById("confirm");
 button.addEventListener("click", function(){
@@ -536,6 +568,7 @@ button.addEventListener("click", function(){
     summary.set("categories", rankCol(data, colNames, "categories"));
     summary.set("words_title", rankWorks(data, colNames, "words", "title"));
     summary.set("words_author", rankWorks(data, colNames, "words", "author"));
+    summary.set("works_month", rankCol(data, colNames, "visit_month"));
 
     // ensure font and images are loaded
     document.fonts.load("12px junicode").then(font => {
@@ -567,23 +600,40 @@ button.addEventListener("click", function(){
             page1.drawImage(imageData.get("bookmark"), 0, 0);
             page1.translate(pageWidth, 0);
             page1.rotate(Math.PI/2);
-            page1.fillStyle = "white";
-            
 
-            let wordsLayout = new Layout(page1, cornerY + 950, cornerX + 200, 900, 250, splitCharsRegex, showBounds);
-            wordsLayout.addText(formatNumber(summary.get("words")), 900, 0, 4, "white", "left");
-            wordsLayout.addText("words", 900, 0, 1, "white", "left");
+            const wordsLayout = new Layout(page1, cornerY + 760, midX, 1280, bookmarkWidth - (2*fillet), splitCharsRegex, showBounds);
+            wordsLayout.addText(formatNumber(summary.get("words")), wordsLayout.width, 0, 4, "white", "left");
+            wordsLayout.addText("words", wordsLayout.width, 20, 1, "white", "left");
+            wordsLayout.addRelBox(4);
             wordsLayout.calculateLayout();
             wordsLayout.draw();
 
-            centeredImage(page1, imageData.get("logo"), cornerY + 300, cornerX + 200, imageData.get("logo").width, imageData.get("logo").height);
+            // plot works read per month
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            const worksMonthData = summary.get("works_month");
+            const worksByMonth = Array(12).fill(0);
+            for (const entry of worksMonthData){
+                const idx = months.indexOf(entry[0]);
+                if (idx != -1){
+                    worksByMonth[idx] = entry[1];
+                };
+            };
+            const plotBox = wordsLayout.getBoxes()[2];
+            const [plotX, plotY] = plotBox.getCoords();
+            linePlot(page1, plotX, plotY, plotBox.width, plotBox.height, [1,2,3,4,5,6,7,8,9,10,11,12], worksByMonth, months, imageData.get("star"), showBounds);
 
-            let worksLayout = new Layout(page1, cornerY + bookmarkHeight - 230, cornerX + bookmarkWidth - 200, 300, 250, splitCharsRegex, showBounds, "white");
-            worksLayout.addBox(1, 1);
+            //centeredImage(page1, imageData.get("logo"), cornerY + 300, cornerX + 200, imageData.get("logo").width, imageData.get("logo").height);
+
+            const worksLayout = new Layout(page1, cornerY + bookmarkHeight - 230, midX, 300, bookmarkWidth - (2*fillet), splitCharsRegex, showBounds, "white");
+            worksLayout.addBox(220);
+            worksLayout.addBox(10, 1);
             worksLayout.addText(formatNumber(summary.get("works")), worksLayout.width, 0, 4);
             worksLayout.addText("works");
             worksLayout.calculateLayout();
             worksLayout.draw();
+
+            const [logoX, logoY] = worksLayout.getBoxes()[0].getCoords();
+            centeredImage(page1, imageData.get("logo"), logoX, logoY, imageData.get("logo").width * .8, imageData.get("logo").height * .8);
 
             //outline
             page1.fillStyle = "white";
@@ -604,7 +654,7 @@ button.addEventListener("click", function(){
             const sectionVSpace = 1;
             const listVSpace = .4;
 
-            let p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
+            const p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
             p2Layout.addBox(holePunchRadius + 10);
             p2Layout.addBox(300);
             p2Layout.addText("ships", p2Layout.width, 0, 2);
@@ -634,8 +684,8 @@ button.addEventListener("click", function(){
             p2Layout.calculateLayout();
             p2Layout.draw();
 
-            let [catImageX, catImageY] = p2Layout.getBoxes()[1].getCoords();
-            let categoryImage = imageData.get(catComment(categoryImages, summary.get("categories")[0][0], "neptune"));
+            const [catImageX, catImageY] = p2Layout.getBoxes()[1].getCoords();
+            const categoryImage = imageData.get(catComment(categoryImages, summary.get("categories")[0][0], "neptune"));
             centeredImage(page2, categoryImage, catImageX, catImageY, categoryImage.width, categoryImage.height);
 
             //outline
