@@ -601,11 +601,11 @@ button.addEventListener("click", function(){
             const page2 = createPage("page-2", 720, 1920);
             page2.drawImage(imageData.get("bookmark"), 0, 0);
 
-            const sectionVSpace = .5;
-            const listVSpace = .3;
+            const sectionVSpace = 1;
+            const listVSpace = .4;
 
             let p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
-            p2Layout.addBox(holePunchRadius);
+            p2Layout.addBox(holePunchRadius + 10);
             p2Layout.addBox(300);
             p2Layout.addText("ships", p2Layout.width, 0, 2);
             p2Layout.addRelBox(listVSpace);
@@ -630,6 +630,7 @@ button.addEventListener("click", function(){
             p2Layout.addText(summary.get("tags")[1][0]);
             p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("tags")[2][0]);
+            p2Layout.addBox(30);
             p2Layout.calculateLayout();
             p2Layout.draw();
 
