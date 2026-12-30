@@ -172,7 +172,7 @@ function splitIntoWords(ctx, text, splitCharsRegex){
 };
 
 // draw text in a box
-function textBox(ctx, x, y, width, height, text, showBounds=false, breakLines=true, fillStyle=ctx.fillStyle, align='center'){
+function textBox(ctx, x, y, width, height, text, showBounds=false, breakLines=true, fillStyle=ctx.fillStyle, align="center"){
     // store current canvas context
     ctx.save();
     // box to preview area text may take up
@@ -197,17 +197,17 @@ function textBox(ctx, x, y, width, height, text, showBounds=false, breakLines=tr
     };
     let size = Math.min(height / textLines.length, height * (width / maxWidth));
     fontSize(ctx, size);
-    ctx.textBaseline = 'middle';
+    ctx.textBaseline = "middle";
     for (const [index, line] of textLines.entries()){
         const lineSize = ctx.measureText(line);
         switch (align){
-            case 'center':
+            case "center":
                 ctx.fillText(line, x - lineSize.width/2, y - size * (textLines.length/2 - index - 1/2));
                 break;
-            case 'left':
+            case "left":
                 ctx.fillText(line, x - width/2, y - size * (textLines.length/2 - index - 1/2));
                 break;
-            case 'right':
+            case "right":
                 ctx.fillText(line, x + width/2 - lineSize.width, y - size * (textLines.length/2 - index - 1/2));
         };
         
@@ -239,8 +239,13 @@ class Layout {
         const box = new layoutBox(this.ctx, xOffset, this.width, height, this.showBounds, stretch);
         this.boxes.push(box);
     };
+    // add a variable spacing box
+    addRelBox(lines, stretch=0, xOffset=0){
+        const box = new layoutRelBox(this.ctx, xOffset, this.width, lines, this.showBounds, stretch);
+        this.boxes.push(box);
+    };
     // add a text box
-    addText(text, width = this.width, xOffset=0, relativeSize = 1, fillStyle="", align='center', stretch=0, splitCharsRegex = this.splitCharsRegex){
+    addText(text, width = this.width, xOffset=0, relativeSize = 1, fillStyle="", align="center", stretch=0, splitCharsRegex = this.splitCharsRegex){
         if (fillStyle == ""){
             fillStyle = this.defaultFillstyle;
         };
@@ -290,12 +295,10 @@ class Layout {
     };
 };
 
-// blank box in layout for spacing
+// fixed size blank box in layout for spacing
 class layoutBox {
     x;
     y;
-    testSize;
-    size;
     constructor(ctx, xOffset, width, height, showBounds, stretch){
         this.ctx = ctx;
         this.xOffset = xOffset;
@@ -305,8 +308,6 @@ class layoutBox {
         this.stretch = stretch;
     };
     getHeight(size){
-        this.size = this.testSize;
-        this.testSize = size;
         return this.height;
     };
     setCoords(x, y){
@@ -318,11 +319,26 @@ class layoutBox {
     };
     draw(){
         if (this.showBounds){
-            let oldFill = this.ctx.fillStyle;
+            this.ctx.save();
             this.ctx.fillStyle = "gray";
             this.ctx.fillRect(this.x - this.width/2, this.y - this.height/2, this.width, this.height);
-            this.ctx.fillStyle = oldFill;
+            this.ctx.restore();
         };
+    };
+};
+
+// relative size blank box in layout for spacing
+class layoutRelBox extends layoutBox{
+    height;
+    testHeight;
+    constructor(ctx, xOffset, width, lines, showBounds, stretch){
+        super(ctx, xOffset, width, 0, showBounds, stretch);
+        this.lines = lines;
+    };
+    getHeight(size){
+        this.height = this.testHeight;
+        this.testHeight = size * this.lines;
+        return this.testHeight;
     };
 };
 
@@ -350,7 +366,6 @@ class layoutText {
         this.height = this.testHeight;
         let maxWidth;
         [this.testLines, maxWidth] = breakLines(this.words, this.wordWidths, this.spacers, this.spacerWidths, baseFontSize * this.relativeSize, this.width);
-        console.log(breakLines(this.words, this.wordWidths, this.spacers, this.spacerWidths, baseFontSize * this.relativeSize, this.width));
         this.testHeight = this.testLines.length * baseFontSize * this.relativeSize;
         if (maxWidth * baseFontSize * this.relativeSize > this.width){
             return Infinity;
@@ -379,39 +394,24 @@ function catComment(map, value, defaultComment){
     };
 };
 
-const tagComments = new Map([
-    ["Alternate Universe", "Let's escape canon for a second"],
-    ["Fluff", "We all need our daily dose of sugar"],
-    ["Angst", "...Are you okay friend?"],
-    ["Sexual Content", "Bonk??"],
-    ["Sex", "Bonk??"],
-    ["Smut", "Bonk??"],
-    ["Anal Sex", "Bonk??"],
-    ["Hurt/Comfort", "...emphasis on /Comfort/"],
-    ["Humor", "Better laugh than cry, right?"],
-    ["Crack", "Better laugh than cry, right?"],
-    ["Established Relationship", "Ah yes, we love the domesticity"],
-    ["One Shot", "Make it short!"],
-    ["Slow burn", "Nothing like this delicious torture"],
-    ["Pining", "Nothing like this delicious torture"],
-    ["Happy Ending", "We all need the happy ending"],
-    ["Angst with a Happy Ending", "We all need the happy ending"],
-    ["Plot What Plot/Porn Without Plot", "Who needs plot?"],
-    ["Fluff and Angst", "Because why not both?"],
-    ["Fluff and Smut", "Because why not both?"],
-    ["Enemies to Lovers", "Ohhh you wanna kiss me so bad"],
-    ["Alternate Universe - College/University", "An entire world of fiction, and this is where you go"],
-    ["University", "An entire world of fiction, and this is where you go"],
-    ["Canon Compliant", "An entire world of fiction, and this is where you go"],
-    ["Alpha/Beta/Omega Dynamics", "There are two wolves inside you, and they like it there"]
+const categorySymbols = new Map([
+   ["F/F", "\u{2640}"],
+   ["M/M", "\u{2642}"],
+   ["F/M", "\u{229E}"],
+   ["Multi", "\u{2645}"],
+   ["Other", "\u{26A5}"],
+   ["Gen", "\u{2299}"],
+   ["No category", ""]
 ]);
 
-const ratingComments = new Map([
-   ["Explicit", "no judging"],
-   ["Mature", "good for you!"],
-   ["Teen And Up Audiences", "Jesus is proud"],
-   ["General Audiences", "very vanilla of you"],
-   ["Not Rated", "how???"]
+const categoryImages = new Map([
+   ["F/F", "venus"],
+   ["M/M", "mars"],
+   ["F/M", "mercury"],
+   ["Multi", "earth"],
+   ["Other", "uranus"],
+   ["Gen", "sun"],
+   ["No category", "saturn"]
 ]);
 
 function numComment(list, num){
@@ -421,28 +421,6 @@ function numComment(list, num){
         };
     };
 };
-
-const workComments = [
-    [5000, "You're more of a short story kind of person"],
-    [50000, "Not bad, that's the average length of a novella!"],
-    [100000, "That's basically the length of one of the Golden Compass books!"],
-    [200000, "Good job, you've basically read the Iliad!"],
-    [Infinity, "Wow... this one is longer than your average novel!"]
-];
-
-const wordsComments = [
-    [50000, "Not much of a reader, are you?"],
-    [120000, "That's equivalent to a whole novel!"],
-    [250000, "That's almost Crime and Punishment!"],
-    [320000, "Look at that, that could be an A Song of Ice and Fire book!"],
-    [450000, "You've almost finished the Earthsea series!"],
-    [600000, "That's almost the equivalent of the Lord of the Ring series!"],
-    [1000000, "That's almost the equivalent of the first three Stormlight Archive books!"],
-    [1800000, "That's almost the equivalent of the Song of Ice and Fire series!"],
-    [4400000, "That's almost the equivalent of the Wheel of Time!"],
-    [17000000, "That's more than the Wheel of Time!"],
-    [Infinity, "Wow, that's more than the Wandering Inn!"]
-];
 
 // #IMAGE FUNCTIONS
 function centeredImage(ctx, img, x, y, width, height){
@@ -617,12 +595,12 @@ button.addEventListener("click", function(){
             p2Layout.addText(summary.get("relationships")[0][0]);
             p2Layout.addText(summary.get("relationships")[1][0]);
             p2Layout.addText(summary.get("relationships")[2][0]);
-            p2Layout.addBox(50);
+            p2Layout.addRelBox(.5);
             p2Layout.addText("fandoms", p2Layout.width, 0, 2);
             p2Layout.addText(summary.get("fandoms")[0][0]);
             p2Layout.addText(summary.get("fandoms")[1][0]);
             p2Layout.addText(summary.get("fandoms")[2][0]);
-            p2Layout.addBox(50);
+            p2Layout.addRelBox(.5);
             p2Layout.addText("tags", p2Layout.width, 0, 2);
             p2Layout.addText(summary.get("tags")[0][0]);
             p2Layout.addText(summary.get("tags")[1][0]);
