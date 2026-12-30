@@ -457,6 +457,15 @@ const loadImage = async src => {
 const imagePreloads = new Map([
     ["logo", "/images/logo.png"],
     ["bookmark", "/images/stars_bookmark.png"],
+    ["sun", "/images/sun.png"],
+    ["mercury", "/images/mercury.png"],
+    ["venus", "/images/venus.png"],
+    ["earth", "/images/earth.png"],
+    ["mars", "/images/mars.png"],
+    ["jupiter", "/images/jupiter.png"],
+    ["saturn", "/images/saturn.png"],
+    ["uranus", "/images/uranus.png"],
+    ["neptune", "/images/neptune.png"]
 ]);
 
 const button = document.getElementById("confirm");
@@ -524,6 +533,7 @@ button.addEventListener("click", function(){
     summary.set("fandoms", rankCol(data, colNames, "fandom"));
     summary.set("authors", rankCol(data, colNames, "author"));
     summary.set("ratings", rankCol(data, colNames, "rating"));
+    summary.set("categories", rankCol(data, colNames, "categories"));
     summary.set("words_title", rankWorks(data, colNames, "words", "title"));
     summary.set("words_author", rankWorks(data, colNames, "words", "author"));
 
@@ -546,9 +556,11 @@ button.addEventListener("click", function(){
             const midX = pageWidth/2;
             const cornerY = (pageHeight-bookmarkHeight)/2;
             const cornerX = (pageWidth-bookmarkWidth)/2;
+            const holePunchRadius = 20;
+            const borderWidth = 10;
 
             // create images
-            const showBounds = true;
+            const showBounds = false;
 
             //page 1
             const page1 = createPage("page-1", pageWidth, pageHeight);
@@ -576,48 +588,65 @@ button.addEventListener("click", function(){
             //outline
             page1.fillStyle = "white";
             page1.strokeStyle = "white";
-            page1.lineWidth = 10;
+            page1.lineWidth = borderWidth;
             page1.beginPath();
             page1.roundRect(cornerY, cornerX, bookmarkHeight, bookmarkWidth, fillet);
             page1.stroke();
 
             page1.beginPath();
-            page1.ellipse(cornerY + fillet, midX, 20, 20, 0, 0, Math.PI*2);
+            page1.ellipse(cornerY + fillet, midX, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
             page1.fill();
 
             //page 2
             const page2 = createPage("page-2", 720, 1920);
             page2.drawImage(imageData.get("bookmark"), 0, 0);
 
+            const sectionVSpace = .5;
+            const listVSpace = .3;
+
             let p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
-            p2Layout.addBox(200);
+            p2Layout.addBox(holePunchRadius);
+            p2Layout.addBox(300);
             p2Layout.addText("ships", p2Layout.width, 0, 2);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("relationships")[0][0]);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("relationships")[1][0]);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("relationships")[2][0]);
-            p2Layout.addRelBox(.5);
+            p2Layout.addRelBox(sectionVSpace, 1);
             p2Layout.addText("fandoms", p2Layout.width, 0, 2);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("fandoms")[0][0]);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("fandoms")[1][0]);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("fandoms")[2][0]);
-            p2Layout.addRelBox(.5);
+            p2Layout.addRelBox(sectionVSpace, 1);
             p2Layout.addText("tags", p2Layout.width, 0, 2);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("tags")[0][0]);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("tags")[1][0]);
+            p2Layout.addRelBox(listVSpace);
             p2Layout.addText(summary.get("tags")[2][0]);
             p2Layout.calculateLayout();
             p2Layout.draw();
 
+            let [catImageX, catImageY] = p2Layout.getBoxes()[1].getCoords();
+            let categoryImage = imageData.get(catComment(categoryImages, summary.get("categories")[0][0], "neptune"));
+            centeredImage(page2, categoryImage, catImageX, catImageY, categoryImage.width, categoryImage.height);
+
             //outline
             page2.fillStyle = "white";
             page2.strokeStyle = "white";
-            page2.lineWidth = 10;
+            page2.lineWidth = borderWidth;
             page2.beginPath();
             page2.roundRect(cornerX, cornerY, bookmarkWidth, bookmarkHeight, fillet);
             page2.stroke();
 
             page2.beginPath();
-            page2.ellipse(midX, cornerY + fillet, 20, 20, 0, 0, Math.PI*2);
+            page2.ellipse(midX, cornerY + fillet, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
             page2.fill();
         });
     });
