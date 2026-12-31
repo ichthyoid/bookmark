@@ -69,6 +69,10 @@ function fontSize(ctx, size){
     ctx.font = String(size) + "px " + fontData[1];
 };
 
+function createSummary(summaryDict, category, numItems, label){
+    return "# Top " + numItems + " " + label + ":\n" + formatList(summaryDict.get(category).slice(0,numItems));
+};
+
 // ##LINE BREAKING
 const splitCharsRegex = / |\/|-|:|[^ ]\([^)]|\)/;
 
@@ -570,6 +574,23 @@ button.addEventListener("click", function(){
     summary.set("words_author", rankWorks(data, colNames, "words", "author"));
     summary.set("works_month", rankCol(data, colNames, "visit_month"));
 
+    const extraStats = document.getElementById("extra-stats");
+    if (extraStats.checked){
+        const statsText = [];
+        statsText.push("# Words: " + summary.get("words"));
+        statsText.push("# Works: " + summary.get("works"));
+        statsText.push(createSummary(summary, "fandoms", 10, "Fandoms by number of works"));
+        statsText.push(createSummary(summary, "characters", 10, "Tags by number of works"));
+        statsText.push(createSummary(summary, "tags", 10, "Tags by number of works"));
+        statsText.push(createSummary(summary, "categories", 7, "Categories by number of works"));
+        statsText.push(createSummary(summary, "ratings", 5, "Ratings by number of works"));
+        statsText.push(createSummary(summary, "authors", 10, "Authors by number of works"));
+        statsText.push(createSummary(summary, "words_author", 10, "Authors by number of words"));
+        document.getElementById("output-text").innerText = statsText.join("\n\n");
+    } else {
+        document.getElementById("output-text").innerText = "";
+    };
+
     // ensure font and images are loaded
     document.fonts.load("12px junicode").then(font => {
         Promise.all(Array.from(imagePreloads.values()).map(loadImage)).then(images => {
@@ -643,9 +664,12 @@ button.addEventListener("click", function(){
             page1.roundRect(cornerY, cornerX, bookmarkHeight, bookmarkWidth, fillet);
             page1.stroke();
 
-            page1.beginPath();
-            page1.ellipse(cornerY + fillet, midX, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
-            page1.fill();
+            const holePunch = document.getElementById("hole-punch");
+            if (holePunch.checked){
+                page1.beginPath();
+                page1.ellipse(cornerY + fillet, midX, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
+                page1.fill();
+            };
 
             //page 2
             const page2 = createPage("page-2", 720, 1920);
@@ -655,7 +679,11 @@ button.addEventListener("click", function(){
             const listVSpace = .4;
 
             const p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
-            p2Layout.addBox(holePunchRadius + 10);
+            if (holePunch.checked){
+                p2Layout.addBox(holePunchRadius + 10);
+            } else {
+                p2Layout.addBox(0);
+            };
             p2Layout.addBox(300);
             p2Layout.addText("ships", p2Layout.width, 0, 2);
             p2Layout.addRelBox(listVSpace);
@@ -696,9 +724,11 @@ button.addEventListener("click", function(){
             page2.roundRect(cornerX, cornerY, bookmarkWidth, bookmarkHeight, fillet);
             page2.stroke();
 
-            page2.beginPath();
-            page2.ellipse(midX, cornerY + fillet, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
-            page2.fill();
+            if (holePunch.checked){
+                page2.beginPath();
+                page2.ellipse(midX, cornerY + fillet, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
+                page2.fill();
+            };
         });
     });
 });
