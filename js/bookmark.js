@@ -486,6 +486,7 @@ function linePlot(ctx, x, y, width, height, xVals, yVals, xLabels, imageData, sh
 
     ctx.fillStyle = "white";
     ctx.strokeStyle = "white";
+    ctx.lineWidth = 4;
     const xMin = Math.min(...xVals);
     const yMin = Math.min(...yVals);
     const xScale = (width - (2 * padding))/(Math.max(...xVals) - xMin);
@@ -611,7 +612,7 @@ button.addEventListener("click", function(){
             const cornerY = (pageHeight-bookmarkHeight)/2;
             const cornerX = (pageWidth-bookmarkWidth)/2;
             const holePunchRadius = 20;
-            const borderWidth = 10;
+            const borderWidth = 20;
 
             // create images
             const showBounds = false;
