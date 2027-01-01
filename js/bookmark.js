@@ -495,11 +495,11 @@ function linePlot(ctx, x, y, width, height, xVals, yVals, xLabels, imageData, sh
     ctx.moveTo(xStart + ((xVals[0] - xMin) * xScale) + padding, yStart - ((yVals[0] - yMin) * yScale) - (padding*2))
     centeredImage(ctx, imageData, xStart + ((xVals[0] - xMin) * xScale) + padding, yStart - ((yVals[0] - yMin) * yScale) - (padding*2), imageData.width, imageData.height);
     fontSize(ctx, 30);
-    textBox(ctx, xStart + ((xVals[0] - xMin) * xScale) + padding, yStart - padding + 10, 80, 30, xLabels[0], false, false);
+    textBox(ctx, xStart + ((xVals[0] - xMin) * xScale) + padding, yStart - padding + 10, 100, 40, xLabels[0], false, false);
     for (let i=1; i<xVals.length; i++){
         ctx.lineTo(xStart + ((xVals[i] - xMin) * xScale) + padding, yStart - ((yVals[i] - yMin) * yScale) - (padding*2));
         centeredImage(ctx, imageData, xStart + ((xVals[i] - xMin) * xScale) + padding, yStart - ((yVals[i] - yMin) * yScale) - (padding*2), imageData.width, imageData.height);
-        textBox(ctx, xStart + ((xVals[i] - xMin) * xScale) + padding, yStart - padding + 10, 80, 30, xLabels[i], false, false);
+        textBox(ctx, xStart + ((xVals[i] - xMin) * xScale) + padding, yStart - padding + 10, 80, 40, xLabels[i], false, false);
     };
     ctx.stroke();
     ctx.restore();
