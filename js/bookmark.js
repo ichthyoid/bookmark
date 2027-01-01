@@ -460,7 +460,6 @@ const loadImage = async src => {
 // images to load
 const imagePreloads = new Map([
     ["logo", "/images/logo.png"],
-    ["bookmark", "/images/stars_bookmark.png"],
     ["sun", "/images/sun.png"],
     ["mercury", "/images/mercury.png"],
     ["venus", "/images/venus.png"],
@@ -470,7 +469,8 @@ const imagePreloads = new Map([
     ["saturn", "/images/saturn.png"],
     ["uranus", "/images/uranus.png"],
     ["neptune", "/images/neptune.png"],
-    ["star", "/images/star.png"]
+    ["star", "/images/star.png"],
+    ["night_sky", "/images/Night_Sky_at_the_Pillar_(51484183185).jpg"]
 ]);
 
 // #PLOTTING
@@ -617,13 +617,14 @@ button.addEventListener("click", function(){
             // create images
             const showBounds = false;
 
-            //page 1
-            const page1 = createPage("page-1", pageWidth, pageHeight);
-            page1.drawImage(imageData.get("bookmark"), 0, 0);
-            page1.translate(pageWidth, 0);
-            page1.rotate(Math.PI/2);
+            //bookmark front
+            const bookmark1 = createPage("bookmark-1", pageWidth, pageHeight);
+            //bookmark1.drawImage(imageData.get("bookmark"), 0, 0);
+            bookmark1.translate(pageWidth, 0);
+            bookmark1.rotate(Math.PI/2);
+            bookmark1.drawImage(imageData.get("night_sky"), 0, 400, pageHeight/1.5, pageWidth/1.5, 0, 0, pageHeight, pageWidth);
 
-            const wordsLayout = new Layout(page1, cornerY + 760, midX, 1280, bookmarkWidth - (2*fillet), splitCharsRegex, showBounds);
+            const wordsLayout = new Layout(bookmark1, cornerY + 760, midX, 1280, bookmarkWidth - (2*fillet), splitCharsRegex, showBounds);
             wordsLayout.addText(formatNumber(summary.get("words")), wordsLayout.width, 0, 4, "white", "left");
             wordsLayout.addText("words", wordsLayout.width, 20, 1, "white", "left");
             wordsLayout.addRelBox(4);
@@ -642,11 +643,11 @@ button.addEventListener("click", function(){
             };
             const plotBox = wordsLayout.getBoxes()[2];
             const [plotX, plotY] = plotBox.getCoords();
-            linePlot(page1, plotX, plotY, plotBox.width, plotBox.height, [1,2,3,4,5,6,7,8,9,10,11,12], worksByMonth, months, imageData.get("star"), showBounds);
+            linePlot(bookmark1, plotX, plotY, plotBox.width, plotBox.height, [1,2,3,4,5,6,7,8,9,10,11,12], worksByMonth, months, imageData.get("star"), showBounds);
 
-            //centeredImage(page1, imageData.get("logo"), cornerY + 300, cornerX + 200, imageData.get("logo").width, imageData.get("logo").height);
+            //centeredImage(bookmark1, imageData.get("logo"), cornerY + 300, cornerX + 200, imageData.get("logo").width, imageData.get("logo").height);
 
-            const worksLayout = new Layout(page1, cornerY + bookmarkHeight - 230, midX, 300, bookmarkWidth - (2*fillet), splitCharsRegex, showBounds, "white");
+            const worksLayout = new Layout(bookmark1, cornerY + bookmarkHeight - 230, midX, 300, bookmarkWidth - (2*fillet), splitCharsRegex, showBounds, "white");
             worksLayout.addBox(220);
             worksLayout.addBox(10, 1);
             worksLayout.addText(formatNumber(summary.get("works")), worksLayout.width, 0, 4);
@@ -655,31 +656,36 @@ button.addEventListener("click", function(){
             worksLayout.draw();
 
             const [logoX, logoY] = worksLayout.getBoxes()[0].getCoords();
-            centeredImage(page1, imageData.get("logo"), logoX, logoY, imageData.get("logo").width * .8, imageData.get("logo").height * .8);
+            centeredImage(bookmark1, imageData.get("logo"), logoX, logoY, imageData.get("logo").width * .8, imageData.get("logo").height * .8);
 
             //outline
-            page1.fillStyle = "white";
-            page1.strokeStyle = "white";
-            page1.lineWidth = borderWidth;
-            page1.beginPath();
-            page1.roundRect(cornerY, cornerX, bookmarkHeight, bookmarkWidth, fillet);
-            page1.stroke();
+            bookmark1.fillStyle = "white";
+            bookmark1.strokeStyle = "white";
+            bookmark1.lineWidth = borderWidth;
+            bookmark1.beginPath();
+            bookmark1.roundRect(cornerY, cornerX, bookmarkHeight, bookmarkWidth, fillet);
+            bookmark1.stroke();
 
             const holePunch = document.getElementById("hole-punch");
             if (holePunch.checked){
-                page1.beginPath();
-                page1.ellipse(cornerY + fillet, midX, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
-                page1.fill();
+                bookmark1.beginPath();
+                bookmark1.ellipse(cornerY + fillet, midX, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
+                bookmark1.fill();
             };
 
-            //page 2
-            const page2 = createPage("page-2", 720, 1920);
-            page2.drawImage(imageData.get("bookmark"), 0, 0);
+            //bookmark back
+            const bookmark2 = createPage("bookmark-2", 720, 1920);
+            bookmark2.translate(pageWidth, 0);
+            bookmark2.rotate(Math.PI/2);
+            bookmark2.drawImage(imageData.get("night_sky"), 300, 0, pageHeight/1.5, pageWidth/1.5, 0, 0, pageHeight, pageWidth);
+            bookmark2.rotate(-Math.PI/2);
+            bookmark2.translate( -pageWidth, 0);
+            //bookmark2.drawImage(imageData.get("bookmark"), 0, 0);
 
             const sectionVSpace = 1;
             const listVSpace = .4;
 
-            const p2Layout = new Layout(page2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
+            const p2Layout = new Layout(bookmark2, midX, midY, bookmarkWidth-(2*fillet), bookmarkHeight-(2*fillet), splitCharsRegex, showBounds, "white");
             if (holePunch.checked){
                 p2Layout.addBox(holePunchRadius + 10);
             } else {
@@ -715,20 +721,20 @@ button.addEventListener("click", function(){
 
             const [catImageX, catImageY] = p2Layout.getBoxes()[1].getCoords();
             const categoryImage = imageData.get(catComment(categoryImages, summary.get("categories")[0][0], "neptune"));
-            centeredImage(page2, categoryImage, catImageX, catImageY, categoryImage.width, categoryImage.height);
+            centeredImage(bookmark2, categoryImage, catImageX, catImageY, categoryImage.width, categoryImage.height);
 
             //outline
-            page2.fillStyle = "white";
-            page2.strokeStyle = "white";
-            page2.lineWidth = borderWidth;
-            page2.beginPath();
-            page2.roundRect(cornerX, cornerY, bookmarkWidth, bookmarkHeight, fillet);
-            page2.stroke();
+            bookmark2.fillStyle = "white";
+            bookmark2.strokeStyle = "white";
+            bookmark2.lineWidth = borderWidth;
+            bookmark2.beginPath();
+            bookmark2.roundRect(cornerX, cornerY, bookmarkWidth, bookmarkHeight, fillet);
+            bookmark2.stroke();
 
             if (holePunch.checked){
-                page2.beginPath();
-                page2.ellipse(midX, cornerY + fillet, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
-                page2.fill();
+                bookmark2.beginPath();
+                bookmark2.ellipse(midX, cornerY + fillet, holePunchRadius, holePunchRadius, 0, 0, Math.PI*2);
+                bookmark2.fill();
             };
         });
     });
