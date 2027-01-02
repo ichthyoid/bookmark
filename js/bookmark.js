@@ -581,7 +581,8 @@ button.addEventListener("click", function(){
         statsText.push("# Words: " + summary.get("words"));
         statsText.push("# Works: " + summary.get("works"));
         statsText.push(createSummary(summary, "fandoms", 10, "Fandoms by number of works"));
-        statsText.push(createSummary(summary, "characters", 10, "Tags by number of works"));
+        statsText.push(createSummary(summary, "characters", 10, "Characters by number of works"));
+        statsText.push(createSummary(summary, "relationships", 10, "Relationships by number of works"));
         statsText.push(createSummary(summary, "tags", 10, "Tags by number of works"));
         statsText.push(createSummary(summary, "categories", 7, "Categories by number of works"));
         statsText.push(createSummary(summary, "ratings", 5, "Ratings by number of works"));
